@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Fantasy Football Lineup Optimizer</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 40px; }
+        input, textarea, button { width: 100%; padding: 10px; margin: 5px 0; }
+        table { border-collapse: collapse; width: 100%; margin-top: 10px; }
+        th, td { border: 1px solid #ccc; padding: 5px; text-align: left; }
+        th { background-color: #f2f2f2; }
+        .error { color: red; }
+        .success { color: green; }
+    </style>
+</head>
+<body>
+    <h1>Fantasy Football Lineup Optimizer 🏈</h1>
+
+    <label>Enter your Sleeper username:</label>
+    <input type="text" id="username" placeholder="Username">
+
+    <label>Enter your league names (one per line):</label>
+    <textarea id="leagues" rows="5"></textarea>
+
+    <button onclick="runOptimizer()">Run Lineup Optimization</button>
+
+    <div id="output"></div>
+
+    <script>
+        async function runOptimizer() {
+            const username = document.getElementById("username").value;
+            const leagues = document.getElementById("leagues").value.split("\n").map(l => l.trim()).filter(l => l);
+
+            if (!username || leagues.length === 0) {
+                alert("Please enter both username and at least one league.");
+                return;
+            }
+
+            document.getElementById("output").innerHTML = "<p>Loading... ⏳</p>";
+
+            const response = await fetch("/analyze", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ username, leagues })
+            });
+
+            const data = await response.json();
+            displayResults(data);
+        }
+
+        function displayResults(data) {
+            let html = "";
+
+            data.forEach(result => {
+                if (result.error) {
+                    html += `<h3>${result.league_name}</h3><p class="error">${result.error}</p>`;
+                } else {
+                    html += `<h3>${result.league_name}</h3>`;
+                    html += `<p><strong>League ID:</strong> ${result.league_id}</p>`;
+
+                    html += "<h4>Comparison:</h4>";
+                    html += `<p><strong>Bench these:</strong> ${result.comparison[0].join(", ")}</p>`;
+                    html += `<p><strong>Start these:</strong> ${result.comparison[1].join(", ")}</p>`;
+
+                    html += "<h4>Optimal Starting Lineup:</h4>";
+                    html += "<ul>";
+                    result.ideal.forEach(player => {
+                        html += `<li>${player}</li>`;
+                    });
+                    html += "</ul>";
+
+                    html += "<h4>Best Available Players:</h4>";
+                    html += "<table><tr><th>Position</th><th>Player</th><th>Availability %</th></tr>";
+                    const positions = ["QB", "RB", "WR", "TE"];
+                    result.best_available.forEach((posList, idx) => {
+                        posList.forEach(player => {
+                            html += `<tr><td>${positions[idx]}</td><td>${player[0]}</td><td>${player[1]}</td></tr>`;
+                        });
+                    });
+                    html += "</table>";
+                }
+            });
+
+            document.getElementById("output").innerHTML = html;
+        }
+    </script>
+</body>
+</html>
